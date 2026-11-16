@@ -1,6 +1,6 @@
 # ----------------------------------------------------------------------
 # CashBook One — Hostinger LiteSpeed / Apache Configuration
-# Domains: api-cashbook.barakwebsoft.com & admin-cashbook.barakwebsoft.com
+# Domain: cashbook.barakwebsoft.com (Unified Single Domain Architecture)
 # ----------------------------------------------------------------------
 
 <IfModule mod_rewrite.c>

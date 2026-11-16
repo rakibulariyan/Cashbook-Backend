@@ -1,10 +1,12 @@
 # CashBook One — Hostinger Business Shared Hosting Deployment Guide
 
-This guide details the complete production deployment procedure for the **CashBook One** unified Laravel Backend on **Hostinger Business Shared Hosting** (cPanel/hPanel architecture with LiteSpeed Enterprise Web Server, PHP 8.2/8.3, and MySQL 8.0).
+This guide details the complete production deployment procedure for the **CashBook One** unified Laravel platform on **Hostinger Business Shared Hosting** (cPanel/hPanel architecture with LiteSpeed Enterprise Web Server, PHP 8.2/8.3, and MySQL 8.0).
 
-Both subdomains operate from a **single Laravel codebase** and a **single MySQL database**:
-- **API Backend:** `https://api-cashbook.barakwebsoft.com`
-- **Web Admin Console:** `https://admin-cashbook.barakwebsoft.com`
+The entire system operates under a **single unified domain**, single Laravel codebase, and single MySQL database:
+- **Unified Domain:** `https://cashbook.barakwebsoft.com`
+  - **Public Application:** `/`, `/login`, `/register`, `/profile`
+  - **Admin Console:** `/admin`, `/admin/login`, `/admin/users`, `/admin/businesses`, `/admin/settings`, `/admin/email-settings`, `/admin/email-logs`, `/admin/audit-logs`
+  - **REST API:** `/api/v1/...`, `/api/health`
 
 ---
 
@@ -19,7 +21,7 @@ Both subdomains operate from a **single Laravel codebase** and a **single MySQL 
 | **Email Service** | Hostinger Domain SMTP (`smtp.hostinger.com:465`) | Sender: `noreply@barakwebsoft.com` (Zero 3rd-party vendor dependencies) |
 | **Queue Mode** | Synchronous (`QUEUE_CONNECTION=sync`) or Database Queue via Cron | No daemon/supervisor required on shared hosting |
 | **Storage / Caching** | Database / Local Filesystem (`CACHE_STORE=database`, `SESSION_DRIVER=database`) | No Redis daemon required |
-| **SSL / TLS** | Hostinger Free Lifetime Let's Encrypt SSL | 1-Click Auto-renewing SSL for both subdomains |
+| **SSL / TLS** | Hostinger Free Lifetime Let's Encrypt SSL | 1-Click Auto-renewing SSL for `cashbook.barakwebsoft.com` |
 
 ---
 
@@ -58,7 +60,7 @@ To ensure maximum security on shared hosting, the Laravel application files (inc
 3. In the sidebar, go to **Advanced** &rarr; **PHP Configuration**.
 4. Under **PHP Version**, select **PHP 8.2** or **PHP 8.3** and click **Update**.
 5. Switch to the **PHP Extensions** tab and verify the following are enabled:
-   - `bcmath` (Required for currency arithmetic)
+   - `bcmath` (Required for exact currency arithmetic)
    - `ctype`
    - `curl`
    - `dom`
@@ -76,35 +78,26 @@ To ensure maximum security on shared hosting, the Laravel application files (inc
 
 ---
 
-### Step 3.2: Create Subdomains with Custom Document Roots
-
-Both subdomains share the exact same Laravel `public` directory. Routing between API and Admin is automatically handled by the unified request dispatcher.
+### Step 3.2: Create Subdomain with Custom Document Root
 
 1. In hPanel, navigate to **Domains** &rarr; **Subdomains**.
-2. Create the first subdomain:
-   - **Subdomain Name:** `api-cashbook`
-   - **Domain:** `barakwebsoft.com`
-   - Check **Custom folder for subdomain**.
-   - Set folder to: `domains/barakwebsoft.com/cashbook-backend/public`
-   - Click **Create**.
-3. Create the second subdomain:
-   - **Subdomain Name:** `admin-cashbook`
+2. Create the subdomain:
+   - **Subdomain Name:** `cashbook`
    - **Domain:** `barakwebsoft.com`
    - Check **Custom folder for subdomain**.
    - Set folder to: `domains/barakwebsoft.com/cashbook-backend/public`
    - Click **Create**.
 
 > [!NOTE]
-> If your hPanel version requires custom folders to be inside `public_html`, point both subdomains to `public_html/cashbook/public`. The relative paths remain identical.
+> If your hPanel version requires custom folders to be inside `public_html`, point the subdomain to `public_html/cashbook/public`. The relative paths remain identical.
 
 ---
 
-### Step 3.3: Install Free SSL Certificates
+### Step 3.3: Install Free SSL Certificate
 
 1. In hPanel, navigate to **Security** &rarr; **SSL**.
-2. Locate `api-cashbook.barakwebsoft.com` and click **Install SSL** (Let's Encrypt).
-3. Locate `admin-cashbook.barakwebsoft.com` and click **Install SSL** (Let's Encrypt).
-4. Enable **Force HTTPS** for both subdomains in hPanel. (The LiteSpeed `.htaccess` also enforces HTTPS automatically).
+2. Locate `cashbook.barakwebsoft.com` and click **Install SSL** (Let's Encrypt).
+3. Enable **Force HTTPS** for `cashbook.barakwebsoft.com` in hPanel. (The LiteSpeed `.htaccess` also enforces HTTPS automatically).
 
 ---
 
@@ -114,38 +107,23 @@ Both subdomains share the exact same Laravel `public` directory. Routing between
 2. Fill in the form:
    - **MySQL Database name:** e.g., `u123456789_cashbook`
    - **MySQL Username:** e.g., `u123456789_cashuser`
-   - **Password:** Generate a strong password (minimum 16 alphanumeric characters + symbols).
-3. Click **Create**. Note down the exact database name, username, and password.
+   - **Password:** Generate a strong password (at least 20 characters with symbols).
+3. Click **Create**.
+4. Note down the Database Name, Username, and Password for `.env`.
 
 ---
 
-### Step 3.5: Upload Application Code
+### Step 3.5: Set Up Domain Email Account
 
-You can upload the codebase using either **Git Deployment (recommended)**, **SSH**, or **hPanel File Manager**:
-
-#### Option A: Deploy via Git in hPanel (Recommended)
-1. In hPanel, navigate to **Advanced** &rarr; **Git**.
-2. Enter your repository URL: `https://github.com/rakibulariyan/Cashbook-One.git`
-3. Set **Branch:** `main`
-4. Set **Install Directory:** `domains/barakwebsoft.com/cashbook-backend`
-5. Click **Create**.
-
-#### Option B: Deploy via SSH
-1. Enable SSH in hPanel under **Advanced** &rarr; **SSH Access**.
-2. Connect using your SSH client:
-   ```bash
-   ssh -p 65002 u123456789@YOUR_SERVER_IP
-   ```
-3. Navigate and clone:
-   ```bash
-   cd ~/domains/barakwebsoft.com
-   git clone -b main https://github.com/rakibulariyan/Cashbook-One.git cashbook-backend
-   cd cashbook-backend/backend
-   ```
-4. If you cloned the whole repo, move the backend contents up or target `backend`:
-   ```bash
-   composer install --no-dev --optimize-autoloader
-   ```
+1. In hPanel, go to **Emails** &rarr; **Email Accounts** for `barakwebsoft.com`.
+2. Click **Create Email Account**.
+3. Fill in:
+   - **Email:** `noreply@barakwebsoft.com`
+   - **Password:** Set a strong password.
+4. Verify Hostinger SMTP connection details:
+   - **SMTP Host:** `smtp.hostinger.com`
+   - **Port:** `465` (SSL) or `587` (TLS)
+   - **Authentication:** Yes (Full email address and password)
 
 ---
 
@@ -165,11 +143,7 @@ APP_NAME="CashBook One"
 APP_ENV=production
 APP_KEY=base64:GENERATE_VIA_ARTISAN_KEY_GENERATE
 APP_DEBUG=false
-APP_URL=https://api-cashbook.barakwebsoft.com
-ADMIN_URL=https://admin-cashbook.barakwebsoft.com
-
-API_DOMAIN=api-cashbook.barakwebsoft.com
-ADMIN_DOMAIN=admin-cashbook.barakwebsoft.com
+APP_URL=https://cashbook.barakwebsoft.com
 
 APP_LOCALE=en
 APP_FALLBACK_LOCALE=en
@@ -285,9 +259,15 @@ Hostinger Shared Hosting provides scheduled cron jobs via hPanel.
 
 ## 4. Verification Checklist
 
-### 4.1 Admin Console Access
+### 4.1 Public Application Access
 1. Open your browser and navigate to:
-   `https://admin-cashbook.barakwebsoft.com/admin/login`
+   `https://cashbook.barakwebsoft.com/`
+2. Verify the branded landing page renders with product features, trust badges, and navigation.
+3. Test `/login` and `/register` pages.
+
+### 4.2 Admin Console Access
+1. Open your browser and navigate to:
+   `https://cashbook.barakwebsoft.com/admin/login`
 2. Sign in with:
    - **Email:** `admin@barakwebsoft.com`
    - **Password:** `Admin@CashBookOne2026!` (or your custom `INITIAL_ADMIN_PASSWORD`)
@@ -296,39 +276,43 @@ Hostinger Shared Hosting provides scheduled cron jobs via hPanel.
    - Total Businesses
    - Today's OTP Volume
    - Email Delivery Success Rate
+4. Check **Business Management** (`/admin/businesses`) and **SMTP Settings** (`/admin/email-settings`).
 
-### 4.2 Domain Email OTP Live Verification
+### 4.3 Domain Email OTP Live Verification
 1. Inside the Admin Panel, navigate to **Email Delivery Logs** (`/admin/email-logs`).
 2. Use the **Live SMTP Test** panel on the right.
 3. Enter your personal recipient email address and click **Send Test Email**.
 4. Check your inbox: verify the branded HTML email arrives from `noreply@barakwebsoft.com` within seconds.
 5. Verify the delivery attempt appears in the table with status `sent`.
 
-### 4.3 API Health & Routing Verification
-1. Test API subdomain root via curl:
+### 4.4 API Health & Routing Verification
+1. Test API health endpoint via curl:
    ```bash
-   curl -i https://api-cashbook.barakwebsoft.com/
+   curl -i https://cashbook.barakwebsoft.com/api/health
    ```
    Expected response:
    ```json
    {
      "success": true,
-     "message": "CashBook One API is operational",
-     "data": {
-       "service": "CashBook One REST API",
-       "version": "v1",
-       "status": "healthy"
-     }
+     "status": "healthy",
+     "service": "CashBook One API",
+     "version": "1.0.0",
+     "domain": "cashbook.barakwebsoft.com"
    }
    ```
 2. Test Android App OTP endpoint:
    ```bash
-   curl -X POST https://api-cashbook.barakwebsoft.com/api/v1/auth/otp/request \
+   curl -X POST https://cashbook.barakwebsoft.com/api/v1/auth/email/request-otp \
      -H "Content-Type: application/json" \
      -H "Accept: application/json" \
-     -d '{"email": "your-test-email@example.com"}'
+     -d '{"destination": "merchant@example.com", "channel": "email", "purpose": "auth"}'
    ```
    Expected response: `HTTP 200 OK` with `success: true` and 60-second cooldown timer.
+3. Test Unauthenticated API Protection (verify 401 JSON and NOT redirect to HTML login):
+   ```bash
+   curl -i https://cashbook.barakwebsoft.com/api/v1/user
+   ```
+   Expected response: `HTTP 401 Unauthorized` with JSON payload (`{"success":false,"error":{"code":"UNAUTHENTICATED"}}`).
 
 ---
 
@@ -336,11 +320,11 @@ Hostinger Shared Hosting provides scheduled cron jobs via hPanel.
 
 | Issue | Cause | Solution |
 |---|---|---|
-| **`403 Forbidden` on Subdomains** | Incorrect folder mapping or permissions | Verify subdomain document root points to `.../cashbook-backend/public`. Check that `public/` is `755` and `index.php` is `644`. |
+| **`403 Forbidden` on Subdomain** | Incorrect folder mapping or permissions | Verify subdomain document root points to `.../cashbook-backend/public`. Check that `public/` is `755` and `index.php` is `644`. |
 | **`500 Internal Server Error`** | Unwritable storage or missing `.env` | Run `chmod -R 775 storage bootstrap/cache`. Verify `.env` exists and `APP_KEY` is set. Check `storage/logs/laravel.log`. |
 | **Emails Not Sending (SMTP Timeout)** | Port 465 SSL or credentials incorrect | In `.env`, ensure `MAIL_PORT=465`, `MAIL_ENCRYPTION=ssl`, and `MAIL_HOST=smtp.hostinger.com`. Ensure mailbox exists in hPanel Emails. |
 | **API Bearer Tokens Rejected** | Authorization header stripped by Apache | Ensure `RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]` is present in `public/.htaccess`. |
-| **Subdomain Redirect Loops** | Cloudflare / Hostinger SSL mismatch | Ensure SSL mode in hPanel is set to Free Let's Encrypt with Force HTTPS. If using Cloudflare proxy, set SSL to "Full (Strict)". |
+| **API Returns HTML Login Page** | Request not routed through exception handler | Ensure requests to `/api/*` receive JSON responses; verify `bootstrap/app.php` exception handling. |
 
 ---
 

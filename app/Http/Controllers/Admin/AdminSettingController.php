@@ -13,20 +13,11 @@ use Illuminate\View\View;
 class AdminSettingController extends Controller
 {
     /**
-     * Display current authentication, SMTP, and security settings.
+     * Display current authentication, OTP, and security settings.
      */
     public function index(): View
     {
-        $smtpConfig = [
-            'mailer' => config('mail.default'),
-            'host' => config('mail.mailers.smtp.host') ?: 'Not configured',
-            'port' => config('mail.mailers.smtp.port') ?: 587,
-            'encryption' => config('mail.mailers.smtp.encryption') ?: 'tls',
-            'username' => config('mail.mailers.smtp.username') ?: 'Not configured',
-            'from_address' => config('mail.from.address'),
-            'from_name' => config('mail.from.name'),
-            'password_configured' => !empty(config('mail.mailers.smtp.password')),
-        ];
+        $smtpConfig = $this->getSmtpConfig();
 
         $otpPolicies = [
             'expiration_seconds' => SystemSetting::get('otp_expiration_seconds', config('auth.otp_expiration_seconds', 300)),
@@ -43,6 +34,16 @@ class AdminSettingController extends Controller
         ];
 
         return view('admin.settings.index', compact('smtpConfig', 'otpPolicies', 'googleConfig'));
+    }
+
+    /**
+     * Display dedicated SMTP email settings view.
+     */
+    public function emailSettings(): View
+    {
+        $smtpConfig = $this->getSmtpConfig();
+
+        return view('admin.settings.email', compact('smtpConfig'));
     }
 
     /**
@@ -70,5 +71,45 @@ class AdminSettingController extends Controller
         AuditLog::record('admin.settings.updated', 'admin', (string) $admin->id, 'system_setting', null, $validated);
 
         return back()->with('status', 'Authentication and OTP policies updated successfully.');
+    }
+
+    /**
+     * Update SMTP configuration settings.
+     */
+    public function updateEmailSettings(Request $request): RedirectResponse
+    {
+        $admin = Auth::guard('admin')->user();
+        if (!$admin->isSuperAdmin()) {
+            abort(403, 'Only Super Admins can alter email server settings.');
+        }
+
+        $validated = $request->validate([
+            'from_name' => ['required', 'string', 'max:100'],
+            'from_address' => ['required', 'email', 'max:100'],
+        ]);
+
+        SystemSetting::set('mail_from_name', $validated['from_name'], 'string', 'Outgoing sender display name');
+        SystemSetting::set('mail_from_address', $validated['from_address'], 'string', 'Outgoing sender email address');
+
+        AuditLog::record('admin.email_settings.updated', 'admin', (string) $admin->id, 'system_setting', null, $validated);
+
+        return back()->with('status', 'Email sender identity updated successfully.');
+    }
+
+    /**
+     * Helper to read current SMTP configuration.
+     */
+    protected function getSmtpConfig(): array
+    {
+        return [
+            'mailer' => config('mail.default'),
+            'host' => config('mail.mailers.smtp.host') ?: 'smtp.hostinger.com',
+            'port' => config('mail.mailers.smtp.port') ?: 465,
+            'encryption' => config('mail.mailers.smtp.encryption') ?: 'ssl',
+            'username' => config('mail.mailers.smtp.username') ?: 'noreply@barakwebsoft.com',
+            'from_address' => SystemSetting::get('mail_from_address', config('mail.from.address') ?: 'noreply@barakwebsoft.com'),
+            'from_name' => SystemSetting::get('mail_from_name', config('mail.from.name') ?: 'CashBook One'),
+            'password_configured' => !empty(config('mail.mailers.smtp.password')),
+        ];
     }
 }

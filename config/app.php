@@ -8,10 +8,7 @@ return [
 
     'debug' => (bool) env('APP_DEBUG', false),
 
-    'url' => env('APP_URL', 'https://api-cashbook.barakwebsoft.com'),
-
-    'api_domain' => env('API_DOMAIN', 'api-cashbook.barakwebsoft.com'),
-    'admin_domain' => env('ADMIN_DOMAIN', 'admin-cashbook.barakwebsoft.com'),
+    'url' => env('APP_URL', 'https://cashbook.barakwebsoft.com'),
 
     'timezone' => 'Asia/Kolkata',
 

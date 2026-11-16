@@ -7,10 +7,22 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| API Routes — CashBook One (v1)
-| Host: https://api-cashbook.barakwebsoft.com
+| API Routes — CashBook One
+| Unified Domain: https://cashbook.barakwebsoft.com/api
 |--------------------------------------------------------------------------
 */
+
+// Health Check Endpoint (JSON)
+Route::get('/health', function () {
+    return response()->json([
+        'success' => true,
+        'status' => 'healthy',
+        'service' => 'CashBook One API',
+        'version' => '1.0.0',
+        'domain' => 'cashbook.barakwebsoft.com',
+        'timestamp' => now()->toIso8601String(),
+    ]);
+})->name('api.health');
 
 $registerRoutes = function () {
     // Authentication Endpoints

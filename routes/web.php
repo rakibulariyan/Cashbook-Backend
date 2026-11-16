@@ -6,19 +6,43 @@ use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminEmailController;
 use App\Http\Controllers\Admin\AdminSettingController;
 use App\Http\Controllers\Admin\AdminUserController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Web Routes — CashBook One Admin Panel
-| Host: https://admin-cashbook.barakwebsoft.com
+| Web Routes — CashBook One (Hostinger Shared Hosting)
+| Domains:
+| - Admin: https://admin-cashbook.barakwebsoft.com
+| - API:   https://api-cashbook.barakwebsoft.com
 |--------------------------------------------------------------------------
 */
 
-Route::get('/', function () {
+// Root Entry Point Handling based on Request Host
+Route::get('/', function (Request $request) {
+    $host = $request->getHost();
+    $apiDomain = config('app.api_domain', 'api-cashbook.barakwebsoft.com');
+
+    // If request arrived via API subdomain, return API health check JSON
+    if ($host === $apiDomain || str_starts_with($host, 'api-') || $request->is('api*')) {
+        return response()->json([
+            'success' => true,
+            'message' => 'CashBook One API is operational',
+            'data' => [
+                'service' => 'CashBook One REST API',
+                'version' => 'v1',
+                'status' => 'healthy',
+                'environment' => config('app.env'),
+                'timestamp' => now()->toIso8601String(),
+            ],
+        ]);
+    }
+
+    // Default to Admin Dashboard
     return redirect()->route('admin.dashboard');
 });
 
+// Admin Route Group (canonical /admin prefix)
 Route::prefix('admin')->group(function () {
     // Guest Admin Auth Routes
     Route::get('/login', [AdminAuthController::class, 'showLoginForm'])->name('admin.login');
@@ -49,3 +73,7 @@ Route::prefix('admin')->group(function () {
             ->name('admin.settings.update');
     });
 });
+
+// Friendly aliases for top-level navigation on admin-cashbook.barakwebsoft.com
+Route::get('/login', fn() => redirect()->route('admin.login'));
+Route::get('/dashboard', fn() => redirect()->route('admin.dashboard'));

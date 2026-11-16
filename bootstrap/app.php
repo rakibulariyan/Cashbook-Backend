@@ -56,6 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
                     'success' => false,
                     'message' => $e->getMessage(),
                     'data' => null,
+                    'errors' => $e->errors(),
                     'error' => [
                         'code' => 'VALIDATION_ERROR',
                         'message' => $e->getMessage(),

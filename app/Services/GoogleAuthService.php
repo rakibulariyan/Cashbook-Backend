@@ -113,7 +113,10 @@ class GoogleAuthService
                 'id' => $user->id,
                 'email' => $user->email,
                 'mobile' => $user->phone,
+                'phone' => $user->phone,
                 'name' => $user->name,
+                'email_verified' => !empty($user->email_verified_at),
+                'phone_verified' => !empty($user->phone_verified_at),
             ],
             'active_business' => $activeBusiness ? [
                 'id' => $activeBusiness->id,

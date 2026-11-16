@@ -1,0 +1,66 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AuthApiController;
+use App\Http\Controllers\Api\V1\BusinessApiController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| API Routes — CashBook One (v1)
+| Host: https://api-cashbook.barakwebsoft.com
+|--------------------------------------------------------------------------
+*/
+
+$registerRoutes = function () {
+    // Authentication Endpoints
+    Route::prefix('auth')->group(function () {
+        // Email OTP Flow
+        Route::post('/email/request-otp', [AuthApiController::class, 'requestOtp']);
+        Route::post('/email/verify-otp', [AuthApiController::class, 'verifyOtp']);
+        Route::post('/email/resend-otp', [AuthApiController::class, 'resendOtp']);
+
+        // Backward-compatible OTP Aliases
+        Route::post('/otp/send', [AuthApiController::class, 'requestOtp']);
+        Route::post('/otp/verify', [AuthApiController::class, 'verifyOtp']);
+
+        // Google Sign-In Exchange
+        Route::post('/google', [AuthApiController::class, 'google']);
+
+        // Session Refresh
+        Route::post('/refresh', [AuthApiController::class, 'refresh']);
+
+        // Protected Auth Actions
+        Route::middleware('auth:sanctum')->group(function () {
+            Route::post('/logout', [AuthApiController::class, 'logout']);
+        });
+    });
+
+    // Authenticated App Routes
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/user', function (Request $request) {
+            $user = $request->user();
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
+                    'avatar_url' => $user->avatar_url,
+                    'active_business' => $user->activeBusiness(),
+                ],
+            ]);
+        });
+
+        // Onboarding & Business Profile
+        Route::post('/onboarding/business', [BusinessApiController::class, 'createBusiness']);
+        Route::get('/business/active', [BusinessApiController::class, 'getActiveBusiness']);
+    });
+};
+
+// Route group with explicit /v1 prefix
+Route::prefix('v1')->group($registerRoutes);
+
+// Direct top-level alias (for clients configured with baseUrl ending in /api/v1/ or /api/)
+$registerRoutes();

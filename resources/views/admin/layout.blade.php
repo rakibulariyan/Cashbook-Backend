@@ -134,15 +134,6 @@
             @auth('admin')
             @php
                 $admin = auth('admin')->user();
-                $words = explode(' ', trim($admin->name));
-                $initials = '';
-                foreach ($words as $w) {
-                    if (!empty($w)) {
-                        $initials .= strtoupper($w[0]);
-                    }
-                    if (strlen($initials) >= 2) break;
-                }
-                if (empty($initials)) $initials = 'AD';
             @endphp
 
             <!-- Profile Trigger Button -->
@@ -151,13 +142,17 @@
                     id="profile-trigger"
                     class="w-full flex items-center justify-between p-2 rounded-lg hover:bg-slate-900 transition text-left focus:outline-none focus:ring-1 focus:ring-emerald-500">
                 <div class="flex items-center min-w-0">
-                    <!-- Initials Avatar -->
-                    <div class="w-9 h-9 shrink-0 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-bold text-xs shadow-sm ring-1 ring-emerald-400/30">
-                        {{ $initials }}
-                    </div>
+                    <!-- Photo or Initials Avatar -->
+                    @if($admin->avatar_url)
+                        <img src="{{ $admin->avatar_url }}" alt="{{ $admin->effective_name }}" class="w-9 h-9 shrink-0 rounded-full object-cover ring-1 ring-emerald-400/40 shadow-sm">
+                    @else
+                        <div class="w-9 h-9 shrink-0 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-bold text-xs shadow-sm ring-1 ring-emerald-400/30">
+                            {{ $admin->initials }}
+                        </div>
+                    @endif
                     <!-- Truncation-safe Name & Role -->
                     <div class="user-meta ml-3 min-w-0 text-left">
-                        <p class="text-sm font-semibold text-white truncate" title="{{ $admin->name }}">{{ $admin->name }}</p>
+                        <p class="text-sm font-semibold text-white truncate" title="{{ $admin->effective_name }}">{{ $admin->effective_name }}</p>
                         <p class="text-xs text-slate-400 capitalize truncate">{{ str_replace('_', ' ', $admin->role) }}</p>
                     </div>
                 </div>
@@ -166,32 +161,56 @@
                 </svg>
             </button>
 
-            <!-- Profile Dropdown Menu -->
+            <!-- Profile Dropdown Menu (Full 5 required options) -->
             <div id="profile-dropdown"
                  class="hidden absolute bottom-16 left-3 right-3 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl p-2 z-50 text-xs space-y-1">
                 <div class="px-3 py-2 border-b border-slate-800">
-                    <p class="font-semibold text-white truncate">{{ $admin->name }}</p>
+                    <p class="font-semibold text-white truncate">{{ $admin->effective_name }}</p>
                     <p class="text-slate-400 text-[11px] truncate">{{ $admin->email }}</p>
                     <span class="inline-block mt-1.5 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase">
                         {{ str_replace('_', ' ', $admin->role) }}
                     </span>
                 </div>
-                <a href="{{ route('admin.settings.index') }}"
+
+                <!-- 1. My Profile -->
+                <a href="{{ route('admin.profile.index') }}"
                    class="flex items-center px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">
                     <svg class="w-4 h-4 mr-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
                     </svg>
-                    Security &amp; Policies
+                    My Profile
                 </a>
-                <a href="{{ route('admin.email-settings.index') }}"
+
+                <!-- 2. Edit Profile -->
+                <a href="{{ route('admin.profile.index') }}#edit"
                    class="flex items-center px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">
                     <svg class="w-4 h-4 mr-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                     </svg>
-                    SMTP Infrastructure
+                    Edit Profile
                 </a>
+
+                <!-- 3. Change Password -->
+                <a href="{{ route('admin.profile.change-password') }}"
+                   class="flex items-center px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">
+                    <svg class="w-4 h-4 mr-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                    </svg>
+                    Change Password
+                </a>
+
+                <!-- 4. Security Settings -->
+                <a href="{{ route('admin.profile.security') }}"
+                   class="flex items-center px-3 py-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition">
+                    <svg class="w-4 h-4 mr-2.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                    </svg>
+                    Security Settings
+                </a>
+
                 <div class="border-t border-slate-800 my-1"></div>
+
+                <!-- 5. Sign Out -->
                 <form action="{{ route('admin.logout') }}" method="POST">
                     @csrf
                     <button type="submit"
@@ -257,6 +276,22 @@
                 <span class="hidden lg:inline text-xs text-slate-400 font-mono">
                     {{ now()->setTimezone(config('app.timezone', 'Asia/Kolkata'))->format('D, M d · h:i A') }} ({{ config('app.timezone', 'Asia/Kolkata') }})
                 </span>
+
+                <!-- Admin Avatar Quick Access in Header -->
+                @auth('admin')
+                @php
+                    $headerAdmin = auth('admin')->user();
+                @endphp
+                <a href="{{ route('admin.profile.index') }}" title="Manage Profile: {{ $headerAdmin->effective_name }}" class="inline-flex items-center p-0.5 rounded-full ring-2 ring-emerald-500/30 hover:ring-emerald-400 transition">
+                    @if($headerAdmin->avatar_url)
+                        <img src="{{ $headerAdmin->avatar_url }}" alt="{{ $headerAdmin->effective_name }}" class="w-8 h-8 rounded-full object-cover">
+                    @else
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-bold text-xs">
+                            {{ $headerAdmin->initials }}
+                        </div>
+                    @endif
+                </a>
+                @endauth
             </div>
         </header>
 

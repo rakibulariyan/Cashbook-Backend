@@ -7,6 +7,7 @@ use App\Models\OtpChallenge;
 use App\Models\User;
 use App\Models\UserIdentity;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class OtpService
@@ -27,7 +28,8 @@ class OtpService
         string $channel = 'email',
         string $purpose = 'auth',
         ?string $ipAddress = null,
-        ?string $userAgent = null
+        ?string $userAgent = null,
+        array $metadata = []
     ): OtpChallenge {
         $destination = strtolower(trim($destination));
 
@@ -60,8 +62,9 @@ class OtpService
             ]);
         }
 
-        // Cooldown check: Check if a challenge was requested within cooldown period
+        // Cooldown check: Check if a challenge was requested within cooldown period for this destination & purpose
         $activeCooldown = OtpChallenge::where('destination', $destination)
+            ->where('purpose', $purpose)
             ->where('resend_after', '>', now())
             ->whereNull('verified_at')
             ->orderBy('created_at', 'desc')
@@ -90,10 +93,16 @@ class OtpService
             'expires_at' => now()->addSeconds($expirationSeconds),
             'ip_address' => $ipAddress,
             'user_agent' => $userAgent,
+            'metadata' => !empty($metadata) ? $metadata : null,
         ]);
 
         // Send email via domain SMTP
-        $this->mailService->sendOtpEmail($destination, $otp, (int) round($expirationSeconds / 60), $purpose);
+        if (str_starts_with($purpose, 'admin_')) {
+            $adminName = $metadata['admin_name'] ?? 'Administrator';
+            $this->mailService->sendAdminOtpEmail($destination, $otp, (int) round($expirationSeconds / 60), $purpose, $adminName);
+        } else {
+            $this->mailService->sendOtpEmail($destination, $otp, (int) round($expirationSeconds / 60), $purpose);
+        }
 
         AuditLog::record('auth.otp.requested', 'user', null, 'otp_challenge', $challenge->id, [
             'destination' => $destination,
@@ -102,6 +111,42 @@ class OtpService
         ]);
 
         return $challenge;
+    }
+
+    /**
+     * Request an OTP specifically for Administrator workflows (password reset, password change, email change).
+     *
+     * @throws ValidationException
+     */
+    public function requestAdminOtp(
+        string $destination,
+        string $purpose,
+        ?int $adminId = null,
+        string $adminName = 'Administrator',
+        ?string $ipAddress = null,
+        ?string $userAgent = null,
+        array $extraMetadata = []
+    ): OtpChallenge {
+        $allowedPurposes = ['admin_password_reset', 'admin_password_change', 'admin_email_change'];
+        if (!in_array($purpose, $allowedPurposes, true)) {
+            throw ValidationException::withMessages([
+                'purpose' => ['Invalid administrator verification purpose.'],
+            ]);
+        }
+
+        $metadata = array_merge([
+            'admin_id' => $adminId,
+            'admin_name' => $adminName,
+        ], $extraMetadata);
+
+        return $this->requestOtp(
+            destination: $destination,
+            channel: 'email',
+            purpose: $purpose,
+            ipAddress: $ipAddress,
+            userAgent: $userAgent,
+            metadata: $metadata
+        );
     }
 
     /**
@@ -133,7 +178,187 @@ class OtpService
             ]);
         }
 
-        return $this->requestOtp($destination, 'email', $existingChallenge->purpose, $ipAddress);
+        return $this->requestOtp(
+            destination: $destination,
+            channel: 'email',
+            purpose: $existingChallenge->purpose,
+            ipAddress: $ipAddress,
+            metadata: $existingChallenge->metadata ?? []
+        );
+    }
+
+    /**
+     * Verify an administrator OTP with strict purpose isolation and single-use reset authorization token generation.
+     *
+     * @return array{challenge: OtpChallenge, reset_token: string}
+     * @throws ValidationException
+     */
+    public function verifyAdminOtp(
+        string $challengeId,
+        string $otp,
+        string $destination,
+        string $expectedPurpose,
+        ?string $ipAddress = null,
+        ?string $userAgent = null
+    ): array {
+        $destination = strtolower(trim($destination));
+
+        $challenge = OtpChallenge::where('id', $challengeId)
+            ->where('destination', $destination)
+            ->first();
+
+        if (!$challenge) {
+            throw ValidationException::withMessages([
+                'challenge_id' => ['Verification challenge not found or invalid.'],
+            ]);
+        }
+
+        // Strict purpose isolation
+        if ($challenge->purpose !== $expectedPurpose) {
+            AuditLog::record('admin.otp.wrong_purpose', 'system', null, 'otp_challenge', $challenge->id, [
+                'expected' => $expectedPurpose,
+                'actual' => $challenge->purpose,
+            ]);
+
+            throw ValidationException::withMessages([
+                'otp' => ['This verification code cannot be used for this action.'],
+            ]);
+        }
+
+        if ($challenge->isConsumed()) {
+            throw ValidationException::withMessages([
+                'otp' => ['This verification challenge has already been completed.'],
+            ]);
+        }
+
+        if ($challenge->isVerified()) {
+            throw ValidationException::withMessages([
+                'otp' => ['This verification code has already been verified.'],
+            ]);
+        }
+
+        if ($challenge->isExpired()) {
+            throw ValidationException::withMessages([
+                'otp' => ['This verification code has expired. Please request a new one.'],
+            ]);
+        }
+
+        if ($challenge->isLocked()) {
+            AuditLog::record('admin.otp.locked', 'system', null, 'otp_challenge', $challenge->id, [
+                'destination' => $destination,
+                'purpose' => $expectedPurpose,
+                'attempts' => $challenge->attempts,
+            ]);
+
+            throw ValidationException::withMessages([
+                'otp' => ['Too many failed attempts. This code is locked. Please request a new one.'],
+            ]);
+        }
+
+        // Timing-attack resistant hash verification
+        if (!Hash::check($otp, $challenge->hashed_otp)) {
+            $challenge->increment('attempts');
+            $remaining = $challenge->max_attempts - $challenge->attempts;
+
+            AuditLog::record('admin.otp.failed_attempt', 'system', null, 'otp_challenge', $challenge->id, [
+                'destination' => $destination,
+                'purpose' => $expectedPurpose,
+                'remaining' => max(0, $remaining),
+            ]);
+
+            if ($remaining <= 0) {
+                throw ValidationException::withMessages([
+                    'otp' => ['Too many failed attempts. This code is locked. Please request a new one.'],
+                ]);
+            }
+
+            throw ValidationException::withMessages([
+                'otp' => ["Invalid verification code. {$remaining} " . ($remaining === 1 ? 'attempt' : 'attempts') . " remaining."],
+            ]);
+        }
+
+        // Generate cryptographically secure single-use reset authorization token
+        $resetToken = Str::random(64);
+        $metadata = $challenge->metadata ?? [];
+        $metadata['reset_token_hash'] = hash('sha256', $resetToken);
+        $metadata['reset_token_expires_at'] = now()->addMinutes(15)->toIso8601String();
+
+        $challenge->update([
+            'verified_at' => now(),
+            'metadata' => $metadata,
+        ]);
+
+        AuditLog::record('admin.otp.verified', 'system', null, 'otp_challenge', $challenge->id, [
+            'destination' => $destination,
+            'purpose' => $expectedPurpose,
+        ]);
+
+        return [
+            'challenge' => $challenge,
+            'reset_token' => $resetToken,
+        ];
+    }
+
+    /**
+     * Consume an authorized admin challenge with the single-use token.
+     *
+     * @throws ValidationException
+     */
+    public function consumeAdminChallenge(
+        string $challengeId,
+        string $resetToken,
+        string $expectedPurpose
+    ): OtpChallenge {
+        $challenge = OtpChallenge::where('id', $challengeId)->first();
+
+        if (!$challenge) {
+            throw ValidationException::withMessages([
+                'challenge' => ['The authorization challenge could not be found.'],
+            ]);
+        }
+
+        if ($challenge->purpose !== $expectedPurpose) {
+            throw ValidationException::withMessages([
+                'challenge' => ['Authorization purpose mismatch.'],
+            ]);
+        }
+
+        if ($challenge->isConsumed()) {
+            throw ValidationException::withMessages([
+                'challenge' => ['This authorization has already been consumed.'],
+            ]);
+        }
+
+        if (!$challenge->isVerified()) {
+            throw ValidationException::withMessages([
+                'challenge' => ['Verification challenge was not verified.'],
+            ]);
+        }
+
+        $metadata = $challenge->metadata ?? [];
+        $expectedHash = $metadata['reset_token_hash'] ?? null;
+        $expiresAt = isset($metadata['reset_token_expires_at']) ? \Carbon\Carbon::parse($metadata['reset_token_expires_at']) : null;
+
+        if (!$expectedHash || !hash_equals($expectedHash, hash('sha256', $resetToken))) {
+            throw ValidationException::withMessages([
+                'challenge' => ['Invalid or tampered authorization token.'],
+            ]);
+        }
+
+        if ($expiresAt && $expiresAt->isPast()) {
+            throw ValidationException::withMessages([
+                'challenge' => ['The authorization window has expired. Please verify again.'],
+            ]);
+        }
+
+        $challenge->markAsConsumed();
+
+        AuditLog::record('admin.otp.consumed', 'system', null, 'otp_challenge', $challenge->id, [
+            'purpose' => $expectedPurpose,
+            'destination' => $challenge->destination,
+        ]);
+
+        return $challenge;
     }
 
     /**

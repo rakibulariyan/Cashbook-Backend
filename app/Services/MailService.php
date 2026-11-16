@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Mail\AdminOtpMailable;
+use App\Mail\AdminPasswordChangedMailable;
 use App\Mail\EmailOtpMailable;
 use App\Models\EmailLog;
 use Illuminate\Mail\Mailable;
@@ -22,6 +24,50 @@ class MailService
         return $this->sendAndLog($recipient, $subject, $mailable, [
             'purpose' => $purpose,
             'type' => 'otp',
+        ]);
+    }
+
+    /**
+     * Send an administrator-specific OTP verification email.
+     */
+    public function sendAdminOtpEmail(
+        string $recipient,
+        string $otp,
+        int $expiresInMinutes = 5,
+        string $purpose = 'admin_password_reset',
+        string $adminName = 'Administrator'
+    ): bool {
+        $mailable = new AdminOtpMailable($otp, $expiresInMinutes, $purpose, $adminName);
+        $subject = match ($purpose) {
+            'admin_password_reset' => "[CashBook One] {$otp} — Admin Password Reset Code",
+            'admin_password_change' => "[CashBook One] {$otp} — Admin Password Change Code",
+            'admin_email_change' => "[CashBook One] {$otp} — Verify New Admin Email",
+            default => "[CashBook One] {$otp} — CashBook One Admin Verification Code",
+        };
+
+        return $this->sendAndLog($recipient, $subject, $mailable, [
+            'purpose' => $purpose,
+            'type' => 'admin_otp',
+            'admin_name' => $adminName,
+        ]);
+    }
+
+    /**
+     * Send notification when an administrator password is changed or reset.
+     */
+    public function sendPasswordChangedNotification(
+        string $recipient,
+        string $adminName = 'Administrator',
+        string $ipAddress = 'Unknown IP',
+        string $userAgent = 'Unknown Device'
+    ): bool {
+        $mailable = new AdminPasswordChangedMailable($adminName, $ipAddress, $userAgent);
+        $subject = '[CashBook One Security] Your Administrator Password Was Changed';
+
+        return $this->sendAndLog($recipient, $subject, $mailable, [
+            'type' => 'security_alert',
+            'action' => 'password_changed',
+            'ip_address' => $ipAddress,
         ]);
     }
 

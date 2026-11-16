@@ -20,6 +20,7 @@ class OtpChallenge extends Model
         'resend_after',
         'expires_at',
         'verified_at',
+        'consumed_at',
         'ip_address',
         'user_agent',
         'metadata',
@@ -37,6 +38,7 @@ class OtpChallenge extends Model
             'resend_after' => 'datetime',
             'expires_at' => 'datetime',
             'verified_at' => 'datetime',
+            'consumed_at' => 'datetime',
             'metadata' => 'array',
         ];
     }
@@ -51,6 +53,11 @@ class OtpChallenge extends Model
         return $this->verified_at !== null;
     }
 
+    public function isConsumed(): bool
+    {
+        return $this->consumed_at !== null;
+    }
+
     public function isLocked(): bool
     {
         return $this->attempts >= $this->max_attempts;
@@ -59,5 +66,10 @@ class OtpChallenge extends Model
     public function canResend(): bool
     {
         return now()->isAfter($this->resend_after);
+    }
+
+    public function markAsConsumed(): void
+    {
+        $this->update(['consumed_at' => now()]);
     }
 }

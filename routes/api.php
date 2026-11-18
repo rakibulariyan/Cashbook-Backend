@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\V1\AuthApiController;
 use App\Http\Controllers\Api\V1\BusinessApiController;
+use App\Http\Controllers\Api\V1\LedgerEntryApiController;
+use App\Http\Controllers\Api\V1\PartyApiController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -71,6 +73,21 @@ $registerRoutes = function () {
         // Onboarding & Business Profile
         Route::post('/onboarding/business', [BusinessApiController::class, 'createBusiness']);
         Route::get('/business/active', [BusinessApiController::class, 'getActiveBusiness']);
+
+        // Party Management Endpoints
+        Route::get('/parties', [PartyApiController::class, 'index']);
+        Route::post('/parties', [PartyApiController::class, 'store']);
+        Route::get('/parties/{party}', [PartyApiController::class, 'show']);
+        Route::put('/parties/{party}', [PartyApiController::class, 'update']);
+        Route::post('/parties/{party}/archive', [PartyApiController::class, 'archive']);
+        Route::post('/parties/{party}/restore', [PartyApiController::class, 'restore']);
+
+        // Ledger Entry Endpoints
+        Route::get('/parties/{party}/entries', [LedgerEntryApiController::class, 'indexPartyEntries']);
+        Route::post('/parties/{party}/entries', [LedgerEntryApiController::class, 'storePartyEntry']);
+        Route::get('/entries/{entry}', [LedgerEntryApiController::class, 'show']);
+        Route::post('/entries/{entry}/reverse', [LedgerEntryApiController::class, 'reverse']);
+        Route::post('/entries/{entry}/correct', [LedgerEntryApiController::class, 'correct']);
     });
 };
 
